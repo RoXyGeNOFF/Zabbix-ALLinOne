@@ -5,8 +5,8 @@
 
 ## Быстрый старт
 ```bash
-git clone https://github.com/YourUser/zabbix-one-minute-setup.git
-cd zabbix-one-minute-setup
+git clone https://github.com/RoXyGeNOFF/Zabbix-ALLinOne.git
+cd Zabbix-ALLinOne
 chmod +x install.sh
 ./install.sh
 ```
@@ -23,3 +23,7 @@ chmod +x install.sh
 ./update.sh     # Обновить образы
 ./uninstall.sh  # Остановить и удалить данные
 ```
+💖 Поддержать разработчика
+Если репозиторий был полезен:
+
+Адрес (USDT TRC20): TDb2rmYkYGoX2o322JmPR12oAUJbkgtaWg
