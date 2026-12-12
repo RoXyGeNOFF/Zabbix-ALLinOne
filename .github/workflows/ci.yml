@@ -21,7 +21,7 @@ jobs:
           call user.login '{"username":"Admin","password":"zabbix"}' | jq -e .error >/dev/null
           T=$(call user.login "{\"username\":\"Admin\",\"password\":\"$PASS\"}" | jq -er .result)
           for _ in $(seq 60); do
-            R=$(call hostinterface.get '{"output":["dns","available","error"]}')
+            R=$(call hostinterface.get '{"output":["dns","available","error"],"hostids":"10084"}')
             echo "$R" | jq -e '.result[0].available == "1"' >/dev/null && { echo "агент доступен"; exit 0; }
             sleep 5
           done

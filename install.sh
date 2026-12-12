@@ -61,8 +61,8 @@ if [ -z "$TOKEN" ]; then
 fi
 
 # Встроенный хост ищет агента на 127.0.0.1, то есть внутри контейнера сервера,
-# и поэтому всегда красный. Агент живёт в соседнем контейнере, указываем его имя.
-IFACE="$(api hostinterface.get '{"output":["interfaceid"],"filter":{"ip":"127.0.0.1","port":"10050"}}' "$TOKEN" \
+# и поэтому всегда красный (10084 — его постоянный id). Агент живёт в соседнем контейнере, указываем его имя.
+IFACE="$(api hostinterface.get '{"output":["interfaceid"],"hostids":"10084","filter":{"ip":"127.0.0.1"}}' "$TOKEN" \
     | sed -n 's/.*"interfaceid":"\([0-9]*\)".*/\1/p' || true)"
 if [ -n "$IFACE" ]; then
     api hostinterface.update "{\"interfaceid\":\"$IFACE\",\"useip\":0,\"dns\":\"zabbix-agent\",\"ip\":\"\"}" "$TOKEN" > /dev/null
