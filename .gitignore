@@ -1,2 +1,4 @@
 .env
 zbx_data/
+
+backup/

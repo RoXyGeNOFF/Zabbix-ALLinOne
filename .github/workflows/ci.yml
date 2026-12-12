@@ -31,5 +31,5 @@ jobs:
       - name: Обновление делает дамп базы
         run: |
           ./update.sh
-          gzip -t zbx_data/backup/*.sql.gz
-          test "$(stat -c %s zbx_data/backup/*.sql.gz)" -gt 100000
+          gzip -t backup/*.sql.gz
+          test "$(stat -c %s backup/*.sql.gz)" -gt 100000

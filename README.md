@@ -58,7 +58,7 @@ chmod +x install.sh
 ```bash
 ./status.sh     # Статус контейнеров
 ./logs.sh       # Логи в реальном времени
-./update.sh     # Дамп БД в ./zbx_data/backup + обновление образов
+./update.sh     # Дамп БД в ./backup + обновление образов
 ./uninstall.sh  # Остановить стек, данные удалить по подтверждению
 ```
 
