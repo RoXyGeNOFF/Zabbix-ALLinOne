@@ -1,5 +1,7 @@
 # Zabbix — One Minute Setup (PostgreSQL)
 
+[![CI](https://github.com/RoXyGeNOFF/Zabbix-ALLinOne/actions/workflows/ci.yml/badge.svg)](https://github.com/RoXyGeNOFF/Zabbix-ALLinOne/actions/workflows/ci.yml)
+
 Набор bash-скриптов и `docker-compose.yml`, который поднимает полный стек Zabbix в Docker на чистом Linux-сервере.
 
 ## Что ставится
@@ -37,7 +39,9 @@ chmod +x install.sh
 2. Проверяет compose-плагин (`docker compose version`) и ставит `docker-compose-plugin`, если нужно.
 3. Если нет `.env` — копирует из `.env.example`, ставит права `600` и подставляет случайные пароли (`openssl rand -base64 24`) для `ZABBIX_ADMIN_PASSWORD` и `POSTGRES_PASSWORD`.
 4. Поднимает стек: `docker compose up -d`.
-5. Ждёт готовности веб-интерфейса (до 5 минут) и через Zabbix API меняет пароль `Admin` с дефолтного `zabbix` на значение из `.env`.
+5. Ждёт готовности веб-интерфейса (до 5 минут).
+6. Через API подключает встроенный хост `Zabbix server` к агенту. По умолчанию Zabbix ищет агента на `127.0.0.1` внутри контейнера сервера, и хост всегда красный.
+7. Меняет пароль `Admin` с дефолтного `zabbix` на значение из `.env`.
 
 ## Переменные .env
 
@@ -65,7 +69,7 @@ chmod +x install.sh
 - **`.env` содержит пароли** — права `600`, в git не коммитится (`.gitignore`).
 - Данные БД лежат в bind-mount `./zbx_data/db`, а не в именованном volume. Бэкап = архив этого каталога или дамп из `./update.sh`.
 - Порт `10051` открыт на всех интерфейсах — ограничьте файрволом до сети ваших агентов.
-- Zabbix-agent мониторит свой контейнер, а не хост. Для хоста ставьте агент отдельно.
+- Агент видит процессы, CPU, память и диски сервера. Диски показаны с префиксом `/hostfs`. Сетевой трафик считается только внутри контейнера: если он нужен, поставьте агент на хост.
 - Стек однонодовый, без HA. PostgreSQL 15 поддерживается до ноября 2027.
 
 💖 Поддержать разработчика

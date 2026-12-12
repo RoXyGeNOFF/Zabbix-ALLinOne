@@ -44,7 +44,12 @@ services:
 
   zabbix-agent:
     image: zabbix/zabbix-agent:alpine-7.4-latest
+    # Процессы и диски сервера, а не контейнера. Диски видны с префиксом /hostfs
+    pid: host
+    volumes:
+      - /:/hostfs:ro,rslave
     environment:
+      ZBX_HOSTNAME: Zabbix server
       ZBX_SERVER_HOST: zabbix-server
       TZ: ${TZ}
     depends_on:

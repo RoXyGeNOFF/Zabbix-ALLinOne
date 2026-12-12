@@ -1,0 +1,35 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: shellcheck -e SC1091 ./*.sh
+      - run: ./install.sh
+      - name: Вход только с новым паролем, агент отдаёт данные
+        run: |
+          API=http://127.0.0.1:8080/api_jsonrpc.php
+          PASS=$(sed -n 's/^ZABBIX_ADMIN_PASSWORD=//p' .env)
+          call() { curl -fsS -H 'Content-Type: application/json-rpc' ${T:+-H "Authorization: Bearer $T"} -d "{\"jsonrpc\":\"2.0\",\"method\":\"$1\",\"params\":$2,\"id\":1}" $API; }
+          call user.login '{"username":"Admin","password":"zabbix"}' | jq -e .error >/dev/null
+          T=$(call user.login "{\"username\":\"Admin\",\"password\":\"$PASS\"}" | jq -er .result)
+          for _ in $(seq 60); do
+            R=$(call hostinterface.get '{"output":["dns","available","error"]}')
+            echo "$R" | jq -e '.result[0].available == "1"' >/dev/null && { echo "агент доступен"; exit 0; }
+            sleep 5
+          done
+          echo "$R"; docker compose logs --tail 40; exit 1
+      - name: Повторная установка
+        run: ./install.sh
+      - name: Обновление делает дамп базы
+        run: |
+          ./update.sh
+          gzip -t zbx_data/backup/*.sql.gz
+          test "$(stat -c %s zbx_data/backup/*.sql.gz)" -gt 100000

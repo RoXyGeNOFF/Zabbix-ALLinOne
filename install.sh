@@ -1,5 +1,6 @@
 #!/bin/bash
-set -e
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")"
 
 if ! command -v docker &> /dev/null; then
     echo "Docker не установлен. Устанавливаем..."
@@ -29,25 +30,50 @@ set +a
 
 docker compose up -d
 
-# Пароль Admin нельзя задать переменной окружения: меняем через API после старта веба
-echo "Ожидаем готовности веб-интерфейса..."
 API="http://127.0.0.1:8080/api_jsonrpc.php"
+
+# api <метод> <params> [токен]: печатает ответ, на ошибку API возвращает 1
+api() {
+    local auth=() out
+    [ -n "${3:-}" ] && auth=(-H "Authorization: Bearer $3")
+    out="$(curl -fsS -H 'Content-Type: application/json-rpc' "${auth[@]}" \
+        -d "{\"jsonrpc\":\"2.0\",\"method\":\"$1\",\"params\":$2,\"id\":1}" "$API" 2>/dev/null)" || return 1
+    [[ "$out" != *'"error"'* ]] || return 1
+    printf '%s' "$out"
+}
+login() { api user.login "{\"username\":\"Admin\",\"password\":\"$1\"}" | sed -n 's/.*"result":"\([^"]*\)".*/\1/p'; }
+
+echo "Ожидаем готовности веб-интерфейса..."
+TOKEN=""
+DEFAULT_PASSWORD=0
 for _ in $(seq 1 60); do
-    TOKEN="$(curl -fsS -X POST -H 'Content-Type: application/json-rpc' \
-        -d '{"jsonrpc":"2.0","method":"user.login","params":{"username":"Admin","password":"zabbix"},"id":1}' \
-        "$API" 2>/dev/null | sed -n 's/.*"result":"\([^"]*\)".*/\1/p')" || true
+    TOKEN="$(login "$ZABBIX_ADMIN_PASSWORD" || true)"
     [ -n "$TOKEN" ] && break
+    TOKEN="$(login zabbix || true)"
+    if [ -n "$TOKEN" ]; then DEFAULT_PASSWORD=1; break; fi
     sleep 5
 done
 
-if [ -n "$TOKEN" ]; then
-    curl -fsS -X POST -H 'Content-Type: application/json-rpc' -H "Authorization: Bearer ${TOKEN}" \
-        -d "{\"jsonrpc\":\"2.0\",\"method\":\"user.update\",\"params\":{\"userid\":\"1\",\"passwd\":\"${ZABBIX_ADMIN_PASSWORD}\"},\"id\":2}" \
-        "$API" > /dev/null
-    echo "Пароль Admin изменён на значение ZABBIX_ADMIN_PASSWORD из .env"
-else
-    echo "ВНИМАНИЕ: сменить пароль Admin не удалось (веб не поднялся или пароль уже сменён)."
-    echo "Проверьте, что вход с дефолтным Admin/zabbix НЕ работает, иначе смените пароль вручную."
+if [ -z "$TOKEN" ]; then
+    echo "ВНИМАНИЕ: войти в Zabbix не удалось. Веб не поднялся (./logs.sh) или пароль меняли вручную."
+    echo "Проверьте, что вход с дефолтным Admin/zabbix НЕ работает."
+    exit 1
 fi
 
-echo "Zabbix запущен. Откройте http://127.0.0.1:8080 (наружу — только через reverse-proxy с TLS)"
+# Встроенный хост ищет агента на 127.0.0.1, то есть внутри контейнера сервера,
+# и поэтому всегда красный. Агент живёт в соседнем контейнере, указываем его имя.
+IFACE="$(api hostinterface.get '{"output":["interfaceid"],"filter":{"ip":"127.0.0.1","port":"10050"}}' "$TOKEN" \
+    | sed -n 's/.*"interfaceid":"\([0-9]*\)".*/\1/p' || true)"
+if [ -n "$IFACE" ]; then
+    api hostinterface.update "{\"interfaceid\":\"$IFACE\",\"useip\":0,\"dns\":\"zabbix-agent\",\"ip\":\"\"}" "$TOKEN" > /dev/null
+    echo "Встроенный хост подключён к агенту."
+fi
+
+# Пароль меняем последним: после смены Zabbix закрывает сессию
+if [ "$DEFAULT_PASSWORD" -eq 1 ]; then
+    api user.update "{\"userid\":\"1\",\"current_passwd\":\"zabbix\",\"passwd\":\"${ZABBIX_ADMIN_PASSWORD}\"}" "$TOKEN" > /dev/null
+    echo "Пароль Admin изменён на значение ZABBIX_ADMIN_PASSWORD из .env"
+fi
+
+echo "Zabbix запущен: http://127.0.0.1:8080, логин Admin, пароль в .env"
+echo "С другого компьютера: ssh -L 8080:127.0.0.1:8080 user@server"
